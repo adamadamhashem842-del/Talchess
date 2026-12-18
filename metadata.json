@@ -1,0 +1,6 @@
+{
+  "name": "Gambit Club",
+  "description": "Free online and offline chess app with Mikhail Tal and grandmaster coaches, voiced commentary, tactical puzzles, and smooth multiplayer matchmaking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

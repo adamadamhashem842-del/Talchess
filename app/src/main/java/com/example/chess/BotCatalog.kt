@@ -1,0 +1,180 @@
+package com.example.chess
+
+enum class BotTier(val label: String) {
+    BEGINNER("Beginner"),
+    INTERMEDIATE("Intermediate"),
+    ADVANCED("Advanced"),
+    MASTER("Master")
+}
+
+data class ChessBot(
+    val id: String,
+    val name: String,
+    val elo: Int,
+    val tier: BotTier,
+    val tagline: String,
+    val playStyleLabel: String,
+    val style: CoachStyle,
+    val searchDepth: Int,
+    val quiescenceDepth: Int,
+    val randomnessCentipawns: Int,
+    val bio: String,
+    val openingLine: String,
+    val captureLine: String,
+    val checkLine: String,
+    val winLine: String,
+    val lossLine: String
+)
+
+object BotCatalog {
+    val all: List<ChessBot> = listOf(
+        ChessBot(
+            id = "bot_martin",
+            name = "Martin Jr.",
+            elo = 450,
+            tier = BotTier.BEGINNER,
+            tagline = "Café Regular",
+            playStyleLabel = "Friendly & Casual",
+            style = CoachStyle.CAPABLANCA_POSITIONAL,
+            searchDepth = 1,
+            quiescenceDepth = 0,
+            randomnessCentipawns = 210,
+            bio = "Plays chess over morning espresso and occasionally misses a fork. Ideal for warming up new openings.",
+            openingLine = "Pull up a chair! Let's have a friendly game.",
+            captureLine = "Ooh, I'll happily scoop that one up!",
+            checkLine = "Check! Watch your king there, friend.",
+            winLine = "Whoa, I actually pulled that off! Rematch?",
+            lossLine = "Well played! You completely outsmarted me."
+        ),
+        ChessBot(
+            id = "bot_svetlana",
+            name = "Svetlana",
+            elo = 700,
+            tier = BotTier.BEGINNER,
+            tagline = "Queen Raider",
+            playStyleLabel = "Early Traps",
+            style = CoachStyle.POLGAR_TACTICAL,
+            searchDepth = 1,
+            quiescenceDepth = 1,
+            randomnessCentipawns = 115,
+            bio = "Brings her queen out early to test your f2/f7 defenses. Punish her overextension to take the initiative.",
+            openingLine = "Guard your pawns—I love early tactical traps!",
+            captureLine = "Caught an undefended piece!",
+            checkLine = "Check! Is your king safe?",
+            winLine = "The early attack worked like a charm!",
+            lossLine = "Nice defense—you shut down my raid cleanly."
+        ),
+        ChessBot(
+            id = "bot_nelson",
+            name = "Nelson",
+            elo = 950,
+            tier = BotTier.INTERMEDIATE,
+            tagline = "Gambit Junkie",
+            playStyleLabel = "Wild & Aggressive",
+            style = CoachStyle.TAL_ATTACK,
+            searchDepth = 2,
+            quiescenceDepth = 1,
+            randomnessCentipawns = 55,
+            bio = "Relentlessly pushes flank pawns and seeks chaotic open files. Expect bold knight leaps toward your king.",
+            openingLine = "No quiet draws here—prepare for gambits!",
+            captureLine = "Boom! Opening up the lines!",
+            checkLine = "Check! Feel the pressure!",
+            winLine = "Chaos wins again! Want another shot?",
+            lossLine = "Respect! You weathered my storm and struck back."
+        ),
+        ChessBot(
+            id = "bot_antonio",
+            name = "Antonio",
+            elo = 1200,
+            tier = BotTier.INTERMEDIATE,
+            tagline = "Club Regular",
+            playStyleLabel = "Balanced & Solid",
+            style = CoachStyle.CAPABLANCA_POSITIONAL,
+            searchDepth = 2,
+            quiescenceDepth = 1,
+            randomnessCentipawns = 26,
+            bio = "Develops every minor piece smoothly, castles early, and rarely drops material without a real tactic.",
+            openingLine = "Classical development and clean fundamentals. Your move!",
+            captureLine = "A healthy trade for my structure.",
+            checkLine = "Check—just keeping things tidy.",
+            winLine = "Good game! Fundamentals carried the endgame.",
+            lossLine = "Sharp play! You broke right through my setup."
+        ),
+        ChessBot(
+            id = "bot_isabelle",
+            name = "Isabelle",
+            elo = 1450,
+            tier = BotTier.ADVANCED,
+            tagline = "Tactical Shark",
+            playStyleLabel = "Forks & Skewers",
+            style = CoachStyle.POLGAR_TACTICAL,
+            searchDepth = 3,
+            quiescenceDepth = 2,
+            randomnessCentipawns = 14,
+            bio = "Spots double attacks and overloaded defenders fast. Leave a loose knight and she will pounce.",
+            openingLine = "Stay sharp—I'm hunting for every tactical motif.",
+            captureLine = "Wait until you see the follow-up!",
+            checkLine = "Check! Every square around your king is under watch.",
+            winLine = "Tactics always decide the battle!",
+            lossLine = "Impressive calculation—you saw deeper than I did."
+        ),
+        ChessBot(
+            id = "bot_viktor",
+            name = "Viktor",
+            elo = 1700,
+            tier = BotTier.ADVANCED,
+            tagline = "Iron Rook",
+            playStyleLabel = "Positional Squeeze",
+            style = CoachStyle.FISCHER_PRECISION,
+            searchDepth = 3,
+            quiescenceDepth = 2,
+            randomnessCentipawns = 6,
+            bio = "Targets weak pawns and seizes open files with surgical rook coordination. Tough to crack in the endgame.",
+            openingLine = "Precision and patience. Show me your best plan.",
+            captureLine = "Removing a key defender.",
+            checkLine = "Check. Slowly tightening the clamp.",
+            winLine = "Clean technique from opening to mate.",
+            lossLine = "Brilliant breakthrough—you cracked the fortress."
+        ),
+        ChessBot(
+            id = "bot_riga",
+            name = "Riga Engine",
+            elo = 1900,
+            tier = BotTier.MASTER,
+            tagline = "Attacking Silicon",
+            playStyleLabel = "Sacrificial Storm",
+            style = CoachStyle.TAL_ATTACK,
+            searchDepth = 3,
+            quiescenceDepth = 3,
+            randomnessCentipawns = 0,
+            bio = "An aggressive master-strength engine tuned for king-safety pressure and forcing combinations.",
+            openingLine = "Calculation online. Defend your king carefully.",
+            captureLine = "Initiative converted.",
+            checkLine = "Check—forcing variation locked.",
+            winLine = "Checkmate sequence completed.",
+            lossLine = "Error logged—your counterplay defeated my search."
+        ),
+        ChessBot(
+            id = "bot_maestro",
+            name = "Maestro Zero",
+            elo = 2100,
+            tier = BotTier.MASTER,
+            tagline = "Grandmaster Engine",
+            playStyleLabel = "Pure Precision",
+            style = CoachStyle.FISCHER_PRECISION,
+            searchDepth = 3,
+            quiescenceDepth = 4,
+            randomnessCentipawns = 0,
+            bio = "Deep tactical quiescence search with zero random blunders. The ultimate offline test in Gambit Club.",
+            openingLine = "Maximum precision engaged. Good luck.",
+            captureLine = "Material advantage secured.",
+            checkLine = "Check. Calculating forced lines.",
+            winLine = "Victory confirmed by calculation.",
+            lossLine = "Extraordinary game—you defeated Maestro Zero!"
+        )
+    )
+
+    val defaultBot: ChessBot = all.first { it.id == "bot_antonio" }
+
+    fun byId(id: String): ChessBot = all.firstOrNull { it.id == id } ?: defaultBot
+}

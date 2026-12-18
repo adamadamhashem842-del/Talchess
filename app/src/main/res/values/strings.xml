@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Gambit Club</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="offline_practice_cta">Play Offline Practice</string>
+    <string name="nav_home">Club</string>
+    <string name="nav_play">Play</string>
+    <string name="nav_puzzles">Puzzles</string>
+    <string name="nav_coaches">Coaches</string>
+    <string name="nav_profile">Archive</string>
+</resources>

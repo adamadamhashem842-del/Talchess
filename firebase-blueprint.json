@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Chess player profile, ratings, puzzle progress, and favorite coach.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public player display name."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Online chess ELO rating."
+        },
+        "puzzleRating": {
+          "type": "integer",
+          "description": "Tactical puzzle rating."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total games played."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total wins."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total losses."
+        },
+        "draws": {
+          "type": "integer",
+          "description": "Total draws."
+        },
+        "puzzlesSolved": {
+          "type": "integer",
+          "description": "Total tactical puzzles solved."
+        },
+        "puzzleStreak": {
+          "type": "integer",
+          "description": "Current puzzle solve streak."
+        },
+        "favoriteCoachId": {
+          "type": "string",
+          "description": "Preferred grandmaster coach identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "rating",
+        "puzzleRating",
+        "gamesPlayed",
+        "wins",
+        "losses",
+        "draws",
+        "puzzlesSolved",
+        "puzzleStreak",
+        "favoriteCoachId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchQueueTicket": {
+      "title": "MatchQueueTicket",
+      "description": "Matchmaking queue entry keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the player searching for a match."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the player."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Player ELO rating."
+        },
+        "timeControlSec": {
+          "type": "integer",
+          "description": "Requested time control in seconds (180, 300, or 600)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "matched"],
+          "description": "Queue ticket state."
+        },
+        "matchId": {
+          "type": "string",
+          "description": "Assigned match room ID when matched."
+        },
+        "opponentName": {
+          "type": "string",
+          "description": "Matched opponent display name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of ticket creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of ticket update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "rating",
+        "timeControlSec",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Live multiplayer chess game room.",
+      "type": "object",
+      "properties": {
+        "whiteId": {
+          "type": "string",
+          "description": "UID of the White player."
+        },
+        "blackId": {
+          "type": "string",
+          "description": "UID of the Black player."
+        },
+        "whiteName": {
+          "type": "string",
+          "description": "Display name of White."
+        },
+        "blackName": {
+          "type": "string",
+          "description": "Display name of Black."
+        },
+        "whiteRating": {
+          "type": "integer",
+          "description": "Rating of White."
+        },
+        "blackRating": {
+          "type": "integer",
+          "description": "Rating of Black."
+        },
+        "memberUids": {
+          "type": "string",
+          "description": "Bounded 2-element list [whiteId, blackId] for player access control."
+        },
+        "fen": {
+          "type": "string",
+          "description": "Current board position in FEN format."
+        },
+        "pgnMoves": {
+          "type": "string",
+          "description": "Bounded list of SAN move strings."
+        },
+        "lastMove": {
+          "type": "string",
+          "description": "Last move in UCI coordinate notation (e.g. e2e4)."
+        },
+        "turn": {
+          "type": "string",
+          "enum": ["w", "b"],
+          "description": "Side to move."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "finished"],
+          "description": "Game lifecycle state."
+        },
+        "winnerId": {
+          "type": "string",
+          "description": "UID of winner or empty/draw."
+        },
+        "resultReason": {
+          "type": "string",
+          "description": "Termination reason (checkmate, resign, stalemate, draw, timeout)."
+        },
+        "drawOfferBy": {
+          "type": "string",
+          "description": "UID of player offering a draw."
+        },
+        "timeControlSec": {
+          "type": "integer",
+          "description": "Initial clock per player in seconds."
+        },
+        "whiteTimeMs": {
+          "type": "integer",
+          "description": "Remaining White clock in milliseconds."
+        },
+        "blackTimeMs": {
+          "type": "integer",
+          "description": "Remaining Black clock in milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of game creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last move or state update."
+        }
+      },
+      "required": [
+        "whiteId",
+        "blackId",
+        "whiteName",
+        "blackName",
+        "whiteRating",
+        "blackRating",
+        "memberUids",
+        "fen",
+        "pgnMoves",
+        "lastMove",
+        "turn",
+        "status",
+        "timeControlSec",
+        "whiteTimeMs",
+        "blackTimeMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameRecord": {
+      "title": "GameRecord",
+      "description": "Archived completed chess game for a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID."
+        },
+        "opponentName": {
+          "type": "string",
+          "description": "Opponent name (player or coach bot)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["online", "bot", "pass_and_play"],
+          "description": "Game mode."
+        },
+        "playerColor": {
+          "type": "string",
+          "enum": ["w", "b"],
+          "description": "Side played by user."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["win", "loss", "draw"],
+          "description": "Game outcome from user perspective."
+        },
+        "resultReason": {
+          "type": "string",
+          "description": "Termination reason."
+        },
+        "movesCount": {
+          "type": "integer",
+          "description": "Total half-moves played."
+        },
+        "pgnMoves": {
+          "type": "string",
+          "description": "SAN moves list."
+        },
+        "finalFen": {
+          "type": "string",
+          "description": "Final board FEN."
+        },
+        "coachId": {
+          "type": "string",
+          "description": "Coach used or reviewed by."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of archive entry."
+        }
+      },
+      "required": [
+        "userId",
+        "opponentName",
+        "mode",
+        "playerColor",
+        "outcome",
+        "resultReason",
+        "movesCount",
+        "pgnMoves",
+        "finalFen",
+        "coachId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and chess/puzzle ratings."
+    },
+    "/users/{userId}/game_history/{gameId}": {
+      "schema": { "$ref": "#/entities/GameRecord" },
+      "description": "Saved chess game history for the user."
+    },
+    "/match_queue/{queueId}": {
+      "schema": { "$ref": "#/entities/MatchQueueTicket" },
+      "description": "Active multiplayer matchmaking tickets."
+    },
+    "/match_rooms/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Live two-player online chess match rooms."
+    }
+  }
+}
