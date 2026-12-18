@@ -1,5 +1,6 @@
 package com.example.chess
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 enum class PieceColor {
@@ -23,6 +24,7 @@ enum class PieceType(val valueCentipawns: Int, val sanLetter: String) {
     KING(20000, "K")
 }
 
+@Immutable
 data class Piece(
     val color: PieceColor,
     val type: PieceType
@@ -56,6 +58,7 @@ data class Piece(
     }
 }
 
+@Immutable
 data class Square(val file: Int, val rank: Int) {
     val index: Int get() = rank * 8 + file
 
@@ -75,6 +78,7 @@ data class Square(val file: Int, val rank: Int) {
     }
 }
 
+@Immutable
 data class CastlingRights(
     val whiteKingSide: Boolean = true,
     val whiteQueenSide: Boolean = true,
@@ -103,6 +107,7 @@ data class CastlingRights(
     }
 }
 
+@Immutable
 data class ChessPosition(
     val board: List<Piece?>,
     val turn: PieceColor,
@@ -121,6 +126,7 @@ data class ChessPosition(
         ChessEngine.toFen(this).substringBeforeLast(" ").substringBeforeLast(" ")
 }
 
+@Immutable
 data class ChessMove(
     val from: Square,
     val to: Square,
@@ -202,3 +208,73 @@ enum class BoardTheme(
         selectedSquare = Color(0xFF99E2C4)
     )
 }
+
+enum class AnnotationColor(
+    val label: String,
+    val arrowColor: Color,
+    val highlightColor: Color
+) {
+    EMERALD(
+        label = "Green",
+        arrowColor = Color(0xD922C55E),
+        highlightColor = Color(0x7022C55E)
+    ),
+    AMBER(
+        label = "Gold",
+        arrowColor = Color(0xD9F59E0B),
+        highlightColor = Color(0x70F59E0B)
+    ),
+    CRIMSON(
+        label = "Red",
+        arrowColor = Color(0xD9EF4444),
+        highlightColor = Color(0x70EF4444)
+    ),
+    CYAN(
+        label = "Blue",
+        arrowColor = Color(0xD938BDF8),
+        highlightColor = Color(0x7038BDF8)
+    )
+}
+
+@Immutable
+data class BoardArrow(
+    val from: Square,
+    val to: Square,
+    val color: AnnotationColor = AnnotationColor.EMERALD
+)
+
+@Immutable
+data class BoardHighlight(
+    val square: Square,
+    val color: AnnotationColor = AnnotationColor.AMBER
+)
+
+@Immutable
+data class BoardAnnotations(
+    val arrows: List<BoardArrow> = emptyList(),
+    val highlights: List<BoardHighlight> = emptyList()
+) {
+    val isEmpty: Boolean get() = arrows.isEmpty() && highlights.isEmpty()
+
+    fun toggleArrow(from: Square, to: Square, color: AnnotationColor): BoardAnnotations {
+        if (from == to) return toggleHighlight(from, color)
+        val existing = arrows.firstOrNull { it.from == from && it.to == to }
+        val next = if (existing != null && existing.color == color) {
+            arrows.filterNot { it.from == from && it.to == to }
+        } else {
+            arrows.filterNot { it.from == from && it.to == to } + BoardArrow(from, to, color)
+        }
+        return copy(arrows = next)
+    }
+
+    fun toggleHighlight(square: Square, color: AnnotationColor): BoardAnnotations {
+        val existing = highlights.firstOrNull { it.square == square }
+        val next = if (existing != null && existing.color == color) {
+            highlights.filterNot { it.square == square }
+        } else {
+            highlights.filterNot { it.square == square } + BoardHighlight(square, color)
+        }
+        return copy(highlights = next)
+    }
+}
+

@@ -106,34 +106,61 @@ object ChessBotEngine {
     ): ChessMove? = withContext(Dispatchers.Default) {
         val legal = orderMoves(pos, ChessEngine.legalMoves(pos), style)
         if (legal.isEmpty()) return@withContext null
+        if (legal.size == 1) return@withContext legal[0]
 
-        val safeDepth = depth.coerceAtLeast(1)
+        val targetDepth = depth.coerceAtLeast(1)
         val safeQDepth = qDepth.coerceAtLeast(0)
         val maximizing = pos.turn == PieceColor.WHITE
-        val scoredMoves = mutableListOf<Pair<ChessMove, Int>>()
 
-        for (move in legal) {
-            val next = ChessEngine.applyMoveUnchecked(pos, move)
-            var score = alphaBeta(
-                pos = next,
-                depth = safeDepth - 1,
-                alpha = -1_000_000,
-                beta = 1_000_000,
-                maximizingWhite = !maximizing,
-                style = style,
-                qDepth = safeQDepth
-            )
-            if (randomnessCentipawns > 0) {
-                score += Random.nextInt(-randomnessCentipawns, randomnessCentipawns + 1)
+        // Time budget keeps older Chromebook / low-end ARM devices responsive (< 900ms)
+        val deadlineNs = System.nanoTime() + 900_000_000L
+        var bestOverallMove: ChessMove = legal[0]
+
+        for (currentDepth in 1..targetDepth) {
+            var bestMoveAtDepth: ChessMove? = null
+            var bestScoreAtDepth = if (maximizing) Int.MIN_VALUE else Int.MAX_VALUE
+            var aborted = false
+
+            for (move in legal) {
+                if (currentDepth > 1 && System.nanoTime() > deadlineNs) {
+                    aborted = true
+                    break
+                }
+                val next = ChessEngine.applyMoveUnchecked(pos, move)
+                var score = alphaBeta(
+                    pos = next,
+                    depth = currentDepth - 1,
+                    alpha = -1_000_000,
+                    beta = 1_000_000,
+                    maximizingWhite = !maximizing,
+                    style = style,
+                    qDepth = if (currentDepth == 1 && targetDepth > 1) 0 else safeQDepth,
+                    deadlineNs = deadlineNs
+                )
+                if (currentDepth == targetDepth && randomnessCentipawns > 0) {
+                    score += Random.nextInt(-randomnessCentipawns, randomnessCentipawns + 1)
+                }
+                if (maximizing) {
+                    if (score > bestScoreAtDepth) {
+                        bestScoreAtDepth = score
+                        bestMoveAtDepth = move
+                    }
+                } else {
+                    if (score < bestScoreAtDepth) {
+                        bestScoreAtDepth = score
+                        bestMoveAtDepth = move
+                    }
+                }
             }
-            scoredMoves.add(move to score)
+
+            if (!aborted && bestMoveAtDepth != null) {
+                bestOverallMove = bestMoveAtDepth
+            } else if (aborted) {
+                break
+            }
         }
 
-        if (maximizing) {
-            scoredMoves.maxByOrNull { it.second }?.first
-        } else {
-            scoredMoves.minByOrNull { it.second }?.first
-        }
+        bestOverallMove
     }
 
     private fun alphaBeta(
@@ -143,8 +170,12 @@ object ChessBotEngine {
         beta: Int,
         maximizingWhite: Boolean,
         style: CoachStyle,
-        qDepth: Int
+        qDepth: Int,
+        deadlineNs: Long
     ): Int {
+        if (depth > 0 && System.nanoTime() > deadlineNs) {
+            return evaluatePosition(pos, style)
+        }
         val legal = ChessEngine.legalMoves(pos)
         if (legal.isEmpty()) {
             return if (ChessEngine.isInCheck(pos, pos.turn)) {
@@ -154,7 +185,7 @@ object ChessBotEngine {
             }
         }
         if (depth <= 0) {
-            return quiescence(pos, alpha, beta, maximizingWhite, style, qDepth)
+            return quiescence(pos, alpha, beta, maximizingWhite, style, qDepth, deadlineNs)
         }
 
         val ordered = orderMoves(pos, legal, style)
@@ -165,7 +196,7 @@ object ChessBotEngine {
             var best = -1_000_000
             for (move in ordered) {
                 val next = ChessEngine.applyMoveUnchecked(pos, move)
-                val eval = alphaBeta(next, depth - 1, a, b, false, style, qDepth)
+                val eval = alphaBeta(next, depth - 1, a, b, false, style, qDepth, deadlineNs)
                 if (eval > best) best = eval
                 if (best > a) a = best
                 if (a >= b) break
@@ -175,7 +206,7 @@ object ChessBotEngine {
             var best = 1_000_000
             for (move in ordered) {
                 val next = ChessEngine.applyMoveUnchecked(pos, move)
-                val eval = alphaBeta(next, depth - 1, a, b, true, style, qDepth)
+                val eval = alphaBeta(next, depth - 1, a, b, true, style, qDepth, deadlineNs)
                 if (eval < best) best = eval
                 if (best < b) b = best
                 if (a >= b) break
@@ -190,20 +221,22 @@ object ChessBotEngine {
         beta: Int,
         maximizingWhite: Boolean,
         style: CoachStyle,
-        qDepth: Int
+        qDepth: Int,
+        deadlineNs: Long
     ): Int {
         val standPat = evaluatePosition(pos, style)
-        if (qDepth <= 0) return standPat
+        if (qDepth <= 0 || System.nanoTime() > deadlineNs) return standPat
 
         var a = alpha
         var b = beta
         if (maximizingWhite) {
             if (standPat >= b) return b
             if (standPat > a) a = standPat
-            val captures = ChessEngine.legalMoves(pos).filter { pos.pieceAt(it.to) != null || it.isEnPassant }
+            val captures = ChessEngine.legalCaptures(pos)
+            if (captures.isEmpty()) return a
             for (move in orderMoves(pos, captures, style)) {
                 val next = ChessEngine.applyMoveUnchecked(pos, move)
-                val score = quiescence(next, a, b, false, style, qDepth - 1)
+                val score = quiescence(next, a, b, false, style, qDepth - 1, deadlineNs)
                 if (score >= b) return b
                 if (score > a) a = score
             }
@@ -211,10 +244,11 @@ object ChessBotEngine {
         } else {
             if (standPat <= a) return a
             if (standPat < b) b = standPat
-            val captures = ChessEngine.legalMoves(pos).filter { pos.pieceAt(it.to) != null || it.isEnPassant }
+            val captures = ChessEngine.legalCaptures(pos)
+            if (captures.isEmpty()) return b
             for (move in orderMoves(pos, captures, style)) {
                 val next = ChessEngine.applyMoveUnchecked(pos, move)
-                val score = quiescence(next, a, b, true, style, qDepth - 1)
+                val score = quiescence(next, a, b, true, style, qDepth - 1, deadlineNs)
                 if (score <= a) return a
                 if (score < b) b = score
             }
@@ -223,18 +257,21 @@ object ChessBotEngine {
     }
 
     private fun orderMoves(pos: ChessPosition, moves: List<ChessMove>, style: CoachStyle): List<ChessMove> {
+        if (moves.size <= 1) return moves
+        val board = pos.board
+        val isAggressive = style == CoachStyle.TAL_ATTACK || style == CoachStyle.POLGAR_TACTICAL
+        val isWhiteTurn = pos.turn == PieceColor.WHITE
         return moves.sortedByDescending { move ->
             var priority = 0
-            val captured = pos.pieceAt(move.to)
-            val mover = pos.pieceAt(move.from)
+            val captured = board[move.to.index]
+            val mover = board[move.from.index]
             if (captured != null && mover != null) {
                 priority += 10 * captured.type.valueCentipawns - mover.type.valueCentipawns
             }
             if (move.promotion != null) priority += 900
             if (move.isCastleKingSide || move.isCastleQueenSide) priority += 70
-            if (style == CoachStyle.TAL_ATTACK || style == CoachStyle.POLGAR_TACTICAL) {
-                // Encourage forward piece advances toward enemy side
-                val advance = if (pos.turn == PieceColor.WHITE) move.to.rank - move.from.rank else move.from.rank - move.to.rank
+            if (isAggressive) {
+                val advance = if (isWhiteTurn) move.to.rank - move.from.rank else move.from.rank - move.to.rank
                 priority += advance * 8
             }
             priority
@@ -243,11 +280,13 @@ object ChessBotEngine {
 
     fun evaluatePosition(pos: ChessPosition, style: CoachStyle): Int {
         var score = 0
+        val board = pos.board
         for (i in 0 until 64) {
-            val piece = pos.board[i] ?: continue
-            val sq = Square.fromIndex(i)
-            val pstRank = if (piece.color == PieceColor.WHITE) sq.rank else 7 - sq.rank
-            val pstIdx = pstRank * 8 + sq.file
+            val piece = board[i] ?: continue
+            val rank = i / 8
+            val file = i % 8
+            val pstRank = if (piece.color == PieceColor.WHITE) rank else 7 - rank
+            val pstIdx = pstRank * 8 + file
 
             val pstBonus = when (piece.type) {
                 PieceType.PAWN -> pawnTable[pstIdx]

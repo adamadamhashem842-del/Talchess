@@ -108,15 +108,25 @@ class AiCoachRepository {
         fen: String,
         recentSanMoves: List<String>,
         playerColorName: String,
+        positionContext: String = "",
+        triggerReason: String = "manual analysis request",
         onPartial: (String) -> Unit = {}
     ): Result<String> {
         return try {
-            val movesText = if (recentSanMoves.isEmpty()) "Opening position" else recentSanMoves.takeLast(12).joinToString(" ")
+            val movesText = if (recentSanMoves.isEmpty()) "Opening position" else recentSanMoves.takeLast(14).joinToString(" ")
+            val talDramaNote = if (coach.id == "tal") {
+                "Lean strongly into Mikhail Tal's poetic, electric, dramatic style (metaphors of fire, lightning, dark forests, king hunts, and bold intuition) while staying 100% grounded in the real position below."
+            } else {
+                "Stay vividly in your Grandmaster character while staying 100% grounded in the real position below."
+            }
+            val contextBlock = if (positionContext.isNotBlank()) "Board telemetry: $positionContext\n" else ""
             val prompt = """
+                Trigger moment: $triggerReason
                 Current board FEN: $fen
-                Recent moves: $movesText
+                $contextBlock Recent SAN moves: $movesText
                 The user is playing $playerColorName.
-                Give a punchy, in-character Grandmaster coach voiceline (2-3 sentences max) commenting on the current tactical tension, king safety, or key plan right now.
+                $talDramaNote
+                Deliver a dramatic, concrete, in-character commentary (2-3 punchy sentences max) reacting specifically to the king safety, tactical tension, or attacking plan on this exact board right now.
             """.trimIndent()
             val text = runWithFallback(coach.aiSystemPersona, prompt, onPartial)
             if (text.isBlank()) Result.failure(IllegalStateException("Coach returned an empty reply."))

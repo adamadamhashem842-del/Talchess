@@ -87,18 +87,19 @@ fun AuthScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(contentAlignment = Alignment.BottomCenter) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_coach_tal),
-                        contentDescription = "Grandmaster Coach Mikhail Tal",
+                        painter = painterResource(id = R.drawable.img_hero_king),
+                        contentDescription = "Gambit Club Royal Chess King",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(148.dp)
-                            .clip(CircleShape)
-                            .border(3.dp, MaterialTheme.colorScheme.secondary, CircleShape)
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .border(2.5.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(24.dp))
                     )
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(top = 8.dp)
+                        modifier = Modifier.padding(bottom = 10.dp)
                     ) {
                         Text(
                             text = "FREE & UNRESTRICTED",

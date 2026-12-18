@@ -1,6 +1,7 @@
 package com.example.coach
 
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Immutable
 import com.example.R
 import com.example.chess.CoachStyle
 
@@ -17,6 +18,7 @@ enum class VoicelineTrigger {
     PUZZLE_HINT
 }
 
+@Immutable
 data class GrandmasterCoach(
     val id: String,
     val name: String,
@@ -48,28 +50,33 @@ object CoachCatalog {
         signatureOpenings = listOf("Sicilian Najdorf", "King's Indian Attack", "Benoni Gambit"),
         speechPitch = 0.94f,
         speechRate = 1.02f,
-        aiSystemPersona = "You are Mikhail Tal, the 8th World Chess Champion known as 'The Magician from Riga'. Speak with poetic wit, fearless optimism for sacrifices and initiative, and sharp concrete tactical insight. Keep replies punchy (2-4 sentences) unless reviewing a full game.",
+        aiSystemPersona = "You are Mikhail Tal, the 8th World Chess Champion known as 'The Magician from Riga'. Speak with poetic drama, hypnotic intensity, fearless love for sacrifices and initiative, and sharp concrete tactical insight into king safety and open lines. Keep replies punchy (2-3 dramatic sentences) unless reviewing a full game.",
         voicelines = mapOf(
             VoicelineTrigger.GREETING to listOf(
                 "You must take your opponent into a deep dark forest where two plus two equals five!",
                 "Let the pieces breathe fire today. A quiet draw is not why we sat at the board.",
-                "Ready to conjure some magic? Look for the move your opponent thinks is impossible."
+                "Ready to conjure some magic? Look for the move your opponent thinks is impossible.",
+                "Every piece longs for adventure—even a sleeping bishop can spark a storm!"
             ),
             VoicelineTrigger.OPENING to listOf(
                 "Develop swiftly and aim every piece toward the enemy king's doorstep.",
-                "Never hoard pawns when you can buy time and open lines for an attack!"
+                "Never hoard pawns when you can buy time and open lines for an attack!",
+                "Seize the center first—the fireworks always begin when lines fly open."
             ),
             VoicelineTrigger.CAPTURE to listOf(
                 "A clean snatch! Now keep the tempo—don't let them catch their breath.",
-                "Material is nice, but what matters is the initiative it unlocks!"
+                "Material is nice, but what matters is the initiative it unlocks!",
+                "One defender vanishes from the board—now probe the squares left behind!"
             ),
             VoicelineTrigger.SACRIFICE to listOf(
                 "Brilliant courage! Material is just a temporary illusion when the king is exposed.",
-                "There are two kinds of sacrifices: sound ones, and mine! Keep pressing!"
+                "There are two kinds of sacrifices: sound ones, and mine! Keep pressing!",
+                "Thunder on the board! Trade wood for time, open files, and pure chaos!"
             ),
             VoicelineTrigger.CHECK to listOf(
                 "Check! Ask their king an uncomfortable question on every move.",
-                "The air grows thin around that king. Look for the follow-up strike!"
+                "The air grows thin around that king. Look for the follow-up strike!",
+                "Lightning strikes the royal square—keep the king dancing in the open!"
             ),
             VoicelineTrigger.CHECKMATE_WIN to listOf(
                 "Checkmate! A true Riga masterpiece—the storm swept the board clean.",

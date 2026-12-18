@@ -5,6 +5,16 @@ import kotlin.math.abs
 object ChessEngine {
     const val STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
+    private val KNIGHT_DF = intArrayOf(-2, -2, -1, -1, 1, 1, 2, 2)
+    private val KNIGHT_DR = intArrayOf(-1, 1, -2, 2, -2, 2, -1, 1)
+    private val ORTH_DF = intArrayOf(1, -1, 0, 0)
+    private val ORTH_DR = intArrayOf(0, 0, 1, -1)
+    private val DIAG_DF = intArrayOf(1, 1, -1, -1)
+    private val DIAG_DR = intArrayOf(1, -1, 1, -1)
+    private val ALL_DF = intArrayOf(1, -1, 0, 0, 1, 1, -1, -1)
+    private val ALL_DR = intArrayOf(0, 0, 1, -1, 1, -1, 1, -1)
+    private val PROMO_TYPES = arrayOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT)
+
     fun initialPosition(): ChessPosition = fromFen(STARTING_FEN)
 
     fun fromFen(fen: String): ChessPosition {
@@ -78,46 +88,57 @@ object ChessEngine {
     }
 
     fun isSquareAttackedBy(pos: ChessPosition, target: Square, attacker: PieceColor): Boolean {
+        val board = pos.board
+        val tf = target.file
+        val tr = target.rank
+
         // Pawn attacks
-        val pawnSourceRank = if (attacker == PieceColor.WHITE) target.rank - 1 else target.rank + 1
+        val pawnSourceRank = if (attacker == PieceColor.WHITE) tr - 1 else tr + 1
         if (pawnSourceRank in 0..7) {
-            for (df in listOf(-1, 1)) {
-                val f = target.file + df
-                if (f in 0..7) {
-                    val p = pos.pieceAt(f, pawnSourceRank)
-                    if (p != null && p.color == attacker && p.type == PieceType.PAWN) return true
-                }
+            val leftFile = tf - 1
+            if (leftFile >= 0) {
+                val p = board[pawnSourceRank * 8 + leftFile]
+                if (p != null && p.color == attacker && p.type == PieceType.PAWN) return true
+            }
+            val rightFile = tf + 1
+            if (rightFile <= 7) {
+                val p = board[pawnSourceRank * 8 + rightFile]
+                if (p != null && p.color == attacker && p.type == PieceType.PAWN) return true
             }
         }
 
         // Knight attacks
-        val knightOffsets = arrayOf(
-            -2 to -1, -2 to 1, -1 to -2, -1 to 2,
-            1 to -2, 1 to 2, 2 to -1, 2 to 1
-        )
-        for ((df, dr) in knightOffsets) {
-            val f = target.file + df
-            val r = target.rank + dr
-            val p = pos.pieceAt(f, r)
-            if (p != null && p.color == attacker && p.type == PieceType.KNIGHT) return true
+        for (k in 0 until 8) {
+            val f = tf + KNIGHT_DF[k]
+            val r = tr + KNIGHT_DR[k]
+            if (f in 0..7 && r in 0..7) {
+                val p = board[r * 8 + f]
+                if (p != null && p.color == attacker && p.type == PieceType.KNIGHT) return true
+            }
         }
 
         // King attacks
         for (df in -1..1) {
+            val f = tf + df
+            if (f !in 0..7) continue
             for (dr in -1..1) {
                 if (df == 0 && dr == 0) continue
-                val p = pos.pieceAt(target.file + df, target.rank + dr)
-                if (p != null && p.color == attacker && p.type == PieceType.KING) return true
+                val r = tr + dr
+                if (r in 0..7) {
+                    val p = board[r * 8 + f]
+                    if (p != null && p.color == attacker && p.type == PieceType.KING) return true
+                }
             }
         }
 
         // Rook / Queen orthogonal rays
-        val orthDirs = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
-        for ((df, dr) in orthDirs) {
-            var f = target.file + df
-            var r = target.rank + dr
+        for (d in 0 until 4) {
+            val df = ORTH_DF[d]
+            val dr = ORTH_DR[d]
+            var f = tf + df
+            var r = tr + dr
             while (f in 0..7 && r in 0..7) {
-                val p = pos.pieceAt(f, r)
+                val p = board[r * 8 + f]
                 if (p != null) {
                     if (p.color == attacker && (p.type == PieceType.ROOK || p.type == PieceType.QUEEN)) {
                         return true
@@ -130,12 +151,13 @@ object ChessEngine {
         }
 
         // Bishop / Queen diagonal rays
-        val diagDirs = arrayOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)
-        for ((df, dr) in diagDirs) {
-            var f = target.file + df
-            var r = target.rank + dr
+        for (d in 0 until 4) {
+            val df = DIAG_DF[d]
+            val dr = DIAG_DR[d]
+            var f = tf + df
+            var r = tr + dr
             while (f in 0..7 && r in 0..7) {
-                val p = pos.pieceAt(f, r)
+                val p = board[r * 8 + f]
                 if (p != null) {
                     if (p.color == attacker && (p.type == PieceType.BISHOP || p.type == PieceType.QUEEN)) {
                         return true
@@ -159,6 +181,21 @@ object ChessEngine {
             }
         }
         return legal
+    }
+
+    fun legalCaptures(pos: ChessPosition): List<ChessMove> {
+        val pseudo = generatePseudoLegalMoves(pos)
+        val captures = ArrayList<ChessMove>(12)
+        val board = pos.board
+        for (move in pseudo) {
+            if (board[move.to.index] != null || move.isEnPassant) {
+                val next = applyMoveUnchecked(pos, move)
+                if (!isInCheck(next, pos.turn)) {
+                    captures.add(move)
+                }
+            }
+        }
+        return captures
     }
 
     fun legalMovesFrom(pos: ChessPosition, from: Square): List<ChessMove> {
@@ -424,13 +461,9 @@ object ChessEngine {
             when (piece.type) {
                 PieceType.PAWN -> generatePawnMoves(pos, from, color, moves)
                 PieceType.KNIGHT -> generateKnightMoves(pos, from, color, moves)
-                PieceType.BISHOP -> generateSlidingMoves(pos, from, color, arrayOf(1 to 1, 1 to -1, -1 to 1, -1 to -1), moves)
-                PieceType.ROOK -> generateSlidingMoves(pos, from, color, arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1), moves)
-                PieceType.QUEEN -> generateSlidingMoves(
-                    pos, from, color,
-                    arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, 1 to -1, -1 to 1, -1 to -1),
-                    moves
-                )
+                PieceType.BISHOP -> generateSlidingMoves(pos, from, color, DIAG_DF, DIAG_DR, moves)
+                PieceType.ROOK -> generateSlidingMoves(pos, from, color, ORTH_DF, ORTH_DR, moves)
+                PieceType.QUEEN -> generateSlidingMoves(pos, from, color, ALL_DF, ALL_DR, moves)
                 PieceType.KING -> generateKingMoves(pos, from, color, moves)
             }
         }
@@ -446,35 +479,52 @@ object ChessEngine {
         val dir = if (color == PieceColor.WHITE) 1 else -1
         val startRank = if (color == PieceColor.WHITE) 1 else 6
         val promoRank = if (color == PieceColor.WHITE) 7 else 0
-        val promoTypes = listOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT)
+        val nextRank = from.rank + dir
 
-        val oneForward = Square(from.file, from.rank + dir)
-        if (oneForward.isValid() && pos.pieceAt(oneForward) == null) {
-            if (oneForward.rank == promoRank) {
-                for (pt in promoTypes) moves.add(ChessMove(from, oneForward, promotion = pt))
-            } else {
-                moves.add(ChessMove(from, oneForward))
-                if (from.rank == startRank) {
-                    val twoForward = Square(from.file, from.rank + 2 * dir)
-                    if (pos.pieceAt(twoForward) == null) {
-                        moves.add(ChessMove(from, twoForward))
+        if (nextRank in 0..7) {
+            val oneForward = Square(from.file, nextRank)
+            if (pos.pieceAt(oneForward) == null) {
+                if (nextRank == promoRank) {
+                    for (pt in PROMO_TYPES) moves.add(ChessMove(from, oneForward, promotion = pt))
+                } else {
+                    moves.add(ChessMove(from, oneForward))
+                    if (from.rank == startRank) {
+                        val twoForward = Square(from.file, from.rank + 2 * dir)
+                        if (pos.pieceAt(twoForward) == null) {
+                            moves.add(ChessMove(from, twoForward))
+                        }
                     }
                 }
             }
-        }
 
-        for (df in listOf(-1, 1)) {
-            val target = Square(from.file + df, from.rank + dir)
-            if (!target.isValid()) continue
-            val occupant = pos.pieceAt(target)
-            if (occupant != null && occupant.color != color) {
-                if (target.rank == promoRank) {
-                    for (pt in promoTypes) moves.add(ChessMove(from, target, promotion = pt))
-                } else {
-                    moves.add(ChessMove(from, target))
+            val leftFile = from.file - 1
+            if (leftFile >= 0) {
+                val target = Square(leftFile, nextRank)
+                val occupant = pos.pieceAt(target)
+                if (occupant != null && occupant.color != color) {
+                    if (nextRank == promoRank) {
+                        for (pt in PROMO_TYPES) moves.add(ChessMove(from, target, promotion = pt))
+                    } else {
+                        moves.add(ChessMove(from, target))
+                    }
+                } else if (pos.enPassantSquare == target) {
+                    moves.add(ChessMove(from, target, isEnPassant = true))
                 }
-            } else if (pos.enPassantSquare == target) {
-                moves.add(ChessMove(from, target, isEnPassant = true))
+            }
+
+            val rightFile = from.file + 1
+            if (rightFile <= 7) {
+                val target = Square(rightFile, nextRank)
+                val occupant = pos.pieceAt(target)
+                if (occupant != null && occupant.color != color) {
+                    if (nextRank == promoRank) {
+                        for (pt in PROMO_TYPES) moves.add(ChessMove(from, target, promotion = pt))
+                    } else {
+                        moves.add(ChessMove(from, target))
+                    }
+                } else if (pos.enPassantSquare == target) {
+                    moves.add(ChessMove(from, target, isEnPassant = true))
+                }
             }
         }
     }
@@ -485,16 +535,13 @@ object ChessEngine {
         color: PieceColor,
         moves: MutableList<ChessMove>
     ) {
-        val offsets = arrayOf(
-            -2 to -1, -2 to 1, -1 to -2, -1 to 2,
-            1 to -2, 1 to 2, 2 to -1, 2 to 1
-        )
-        for ((df, dr) in offsets) {
-            val to = Square(from.file + df, from.rank + dr)
-            if (!to.isValid()) continue
-            val occupant = pos.pieceAt(to)
+        for (k in 0 until 8) {
+            val f = from.file + KNIGHT_DF[k]
+            val r = from.rank + KNIGHT_DR[k]
+            if (f !in 0..7 || r !in 0..7) continue
+            val occupant = pos.board[r * 8 + f]
             if (occupant == null || occupant.color != color) {
-                moves.add(ChessMove(from, to))
+                moves.add(ChessMove(from, Square(f, r)))
             }
         }
     }
@@ -503,20 +550,23 @@ object ChessEngine {
         pos: ChessPosition,
         from: Square,
         color: PieceColor,
-        dirs: Array<Pair<Int, Int>>,
+        dfs: IntArray,
+        drs: IntArray,
         moves: MutableList<ChessMove>
     ) {
-        for ((df, dr) in dirs) {
+        val board = pos.board
+        for (d in dfs.indices) {
+            val df = dfs[d]
+            val dr = drs[d]
             var f = from.file + df
             var r = from.rank + dr
             while (f in 0..7 && r in 0..7) {
-                val to = Square(f, r)
-                val occupant = pos.pieceAt(to)
+                val occupant = board[r * 8 + f]
                 if (occupant == null) {
-                    moves.add(ChessMove(from, to))
+                    moves.add(ChessMove(from, Square(f, r)))
                 } else {
                     if (occupant.color != color) {
-                        moves.add(ChessMove(from, to))
+                        moves.add(ChessMove(from, Square(f, r)))
                     }
                     break
                 }
@@ -617,4 +667,52 @@ object ChessEngine {
         }
         return score
     }
+
+    fun analyzePositionContext(
+        pos: ChessPosition,
+        lastMoveSan: String?,
+        playerColor: PieceColor
+    ): String {
+        var nonKingMinorMajor = 0
+        var queensOnBoard = 0
+        for (p in pos.board) {
+            if (p == null) continue
+            if (p.type == PieceType.QUEEN) queensOnBoard++
+            if (p.type != PieceType.KING && p.type != PieceType.PAWN) nonKingMinorMajor++
+        }
+        val phase = when {
+            pos.fullMoveNumber <= 8 && nonKingMinorMajor >= 10 -> "Opening"
+            nonKingMinorMajor <= 4 || queensOnBoard == 0 && nonKingMinorMajor <= 6 -> "Endgame"
+            else -> "Middlegame"
+        }
+        val matWhite = materialAdvantageWhite(pos)
+        val matSummary = when {
+            matWhite > 0 -> "White leads by +$matWhite pawns of material"
+            matWhite < 0 -> "Black leads by +${-matWhite} pawns of material"
+            else -> "Material is balanced"
+        }
+        val whiteCheck = isInCheck(pos, PieceColor.WHITE)
+        val blackCheck = isInCheck(pos, PieceColor.BLACK)
+        val checkSummary = when {
+            whiteCheck -> "White's king is IN CHECK right now"
+            blackCheck -> "Black's king is IN CHECK right now"
+            else -> "Neither king is in immediate check"
+        }
+        val whiteKingSq = findKing(pos, PieceColor.WHITE)
+        val blackKingSq = findKing(pos, PieceColor.BLACK)
+        val whiteKingStatus = if (whiteKingSq == Square(4, 0)) "White king still in center (e1)" else "White king on ${whiteKingSq?.toAlgebraic() ?: "?"}"
+        val blackKingStatus = if (blackKingSq == Square(4, 7)) "Black king still in center (e8)" else "Black king on ${blackKingSq?.toAlgebraic() ?: "?"}"
+        val turnStr = if (pos.turn == PieceColor.WHITE) "White" else "Black"
+        val userSideStr = if (playerColor == PieceColor.WHITE) "White" else "Black"
+        val lastMoveDesc = lastMoveSan?.let { "Last move played: $it. " } ?: ""
+
+        return buildString {
+            append("Move ${pos.fullMoveNumber}, $phase phase. $turnStr to move (user plays $userSideStr). ")
+            append(lastMoveDesc)
+            append("$matSummary. $checkSummary. ")
+            append("$whiteKingStatus; $blackKingStatus. ")
+            append(if (queensOnBoard > 0) "Queens are on the board." else "Queens have been traded.")
+        }
+    }
 }
+

@@ -3,6 +3,7 @@ package com.example.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.chess.AnnotationColor
 import com.example.chess.BoardTheme
 import com.example.chess.BotCatalog
 import com.example.chess.BotDifficulty
@@ -106,6 +107,8 @@ class ClubViewModel(
     private var matchRoomJob: Job? = null
     private var clockJob: Job? = null
     private var botJob: Job? = null
+    private var liveAiJob: Job? = null
+    private var lastAutoAiTimestampMs: Long = 0L
     private var lastSyncedCoachId: String? = null
 
     init {
@@ -154,7 +157,7 @@ class ClubViewModel(
     fun selectCoach(coach: GrandmasterCoach, speakGreeting: Boolean = true) {
         val line = CoachCatalog.pickVoiceline(coach, VoicelineTrigger.GREETING)
         _coachState.update {
-            it.copy(activeCoach = coach, currentVoiceline = line, aiError = null)
+            it.copy(activeCoach = coach, currentVoiceline = line, isAiCommentary = false, aiError = null)
         }
         if (speakGreeting) voiceManager.speak(line, coach)
         viewModelScope.launch {
@@ -162,19 +165,30 @@ class ClubViewModel(
         }
     }
 
+    fun toggleAutoLiveAi() {
+        _coachState.update { it.copy(isAutoLiveAiEnabled = !it.isAutoLiveAiEnabled) }
+    }
+
     fun replayCurrentVoiceline() {
         val state = _coachState.value
         voiceManager.speak(state.currentVoiceline, state.activeCoach)
     }
 
+    fun replayBotBanter() {
+        val gs = _gameState.value
+        val bot = gs.activeBot ?: return
+        val line = gs.botBanter ?: return
+        voiceManager.speakBot(line, bot, flushQueue = true)
+    }
+
     fun speakLine(line: String, coach: GrandmasterCoach = _coachState.value.activeCoach) {
-        _coachState.update { it.copy(currentVoiceline = line) }
+        _coachState.update { it.copy(currentVoiceline = line, isAiCommentary = false) }
         voiceManager.speak(line, coach)
     }
 
     private fun triggerCoachVoiceline(trigger: VoicelineTrigger, coach: GrandmasterCoach = _coachState.value.activeCoach) {
         val line = CoachCatalog.pickVoiceline(coach, trigger)
-        _coachState.update { it.copy(currentVoiceline = line) }
+        _coachState.update { it.copy(currentVoiceline = line, isAiCommentary = false) }
         voiceManager.speak(line, coach)
     }
 
@@ -189,6 +203,7 @@ class ClubViewModel(
         botJob?.cancel()
         val initial = ChessEngine.initialPosition()
         val ms = timeControlSec * 1000L
+        val openingLine = bot.randomOpening()
         _gameState.value = ActiveGameState(
             mode = PlayMode.BOT,
             position = initial,
@@ -197,13 +212,14 @@ class ClubViewModel(
             opponentName = bot.name,
             opponentRating = bot.elo,
             activeBot = bot,
-            botBanter = bot.openingLine,
+            botBanter = openingLine,
             whiteTimeMs = ms,
             blackTimeMs = ms,
             timeControlSec = timeControlSec
         )
-        _coachState.update { it.copy(postGameReview = null, aiError = null) }
+        _coachState.update { it.copy(postGameReview = null, aiError = null, isAiCommentary = false) }
         triggerCoachVoiceline(VoicelineTrigger.OPENING)
+        voiceManager.speakBot(openingLine, bot, flushQueue = false)
         startLocalClock()
         if (playerColor == PieceColor.BLACK) {
             triggerBotMoveIfNeeded()
@@ -286,6 +302,28 @@ class ClubViewModel(
         _gameState.update { it.copy(flipped = !it.flipped) }
     }
 
+    fun toggleGameArrowMode() {
+        _gameState.update { it.copy(arrowModeEnabled = !it.arrowModeEnabled) }
+    }
+
+    fun selectGameAnnotationColor(color: AnnotationColor) {
+        _gameState.update { it.copy(activeAnnotationColor = color) }
+    }
+
+    fun toggleGameArrow(from: Square, to: Square, color: AnnotationColor) {
+        _gameState.update { it.copy(annotations = it.annotations.toggleArrow(from, to, color)) }
+    }
+
+    fun toggleGameHighlight(square: Square, color: AnnotationColor) {
+        _gameState.update { it.copy(annotations = it.annotations.toggleHighlight(square, color)) }
+    }
+
+    fun clearGameAnnotations() {
+        _gameState.update {
+            if (it.annotations.isEmpty) it else it.copy(annotations = it.annotations.copy(arrows = emptyList(), highlights = emptyList()))
+        }
+    }
+
     fun onBoardSquareClicked(square: Square) {
         val state = _gameState.value
         if (state.outcome != GameOutcome.ONGOING || state.isBotThinking) return
@@ -342,15 +380,19 @@ class ClubViewModel(
 
         val bot = state.activeBot
         val moverWasBot = state.mode == PlayMode.BOT && state.position.turn != state.playerColor
+        var botSpokeLine: String? = null
         val nextBanter = if (bot != null) {
             when {
                 eval.isCheckmate -> {
                     val playerWon = (eval.outcome == GameOutcome.WHITE_WIN && state.playerColor == PieceColor.WHITE) ||
                         (eval.outcome == GameOutcome.BLACK_WIN && state.playerColor == PieceColor.BLACK)
-                    if (playerWon) bot.lossLine else bot.winLine
+                    (if (playerWon) bot.randomLoss() else bot.randomWin()).also { botSpokeLine = it }
                 }
-                moverWasBot && eval.isCheck -> bot.checkLine
-                moverWasBot && eval.isCapture -> bot.captureLine
+                eval.isCheck && moverWasBot -> bot.randomCheck().also { botSpokeLine = it }
+                eval.isCapture && (eval.capturedPiece?.type?.valueCentipawns ?: 0) >= 320 && !moverWasBot -> {
+                    bot.randomSacrifice().also { botSpokeLine = it }
+                }
+                moverWasBot && eval.isCapture -> bot.randomCapture().also { botSpokeLine = it }
                 else -> state.botBanter
             }
         } else {
@@ -373,7 +415,10 @@ class ClubViewModel(
             )
         }
 
-        reactCoachToMove(eval, state.playerColor)
+        reactCoachToMove(eval, state.playerColor, newMoves.size)
+        if (bot != null && botSpokeLine != null) {
+            voiceManager.speakBot(botSpokeLine!!, bot, flushQueue = false)
+        }
 
         if (state.mode == PlayMode.ONLINE && state.matchId != null) {
             pushOnlineMove(state.matchId, move, eval, newMoves)
@@ -385,8 +430,9 @@ class ClubViewModel(
         }
     }
 
-    private fun reactCoachToMove(eval: MoveEvaluation, playerColor: PieceColor) {
-        val activeCoach = _coachState.value.activeCoach
+    private fun reactCoachToMove(eval: MoveEvaluation, playerColor: PieceColor, totalPlies: Int) {
+        val coachState = _coachState.value
+        val activeCoach = coachState.activeCoach
         when {
             eval.isCheckmate -> {
                 val playerWon = (eval.outcome == GameOutcome.WHITE_WIN && playerColor == PieceColor.WHITE) ||
@@ -395,13 +441,34 @@ class ClubViewModel(
                     if (playerWon) VoicelineTrigger.CHECKMATE_WIN else VoicelineTrigger.CHECKMATE_LOSS,
                     activeCoach
                 )
+                return
             }
-            eval.isDraw -> triggerCoachVoiceline(VoicelineTrigger.DRAW, activeCoach)
+            eval.isDraw -> {
+                triggerCoachVoiceline(VoicelineTrigger.DRAW, activeCoach)
+                return
+            }
             eval.isCheck -> triggerCoachVoiceline(VoicelineTrigger.CHECK, activeCoach)
             eval.isCapture && (eval.capturedPiece?.type?.valueCentipawns ?: 0) >= 320 -> {
                 triggerCoachVoiceline(VoicelineTrigger.SACRIFICE, activeCoach)
             }
             eval.isCapture -> triggerCoachVoiceline(VoicelineTrigger.CAPTURE, activeCoach)
+        }
+
+        // Dramatic contextual AI commentary on ongoing key moments when Auto-Live AI is enabled
+        if (coachState.isAutoLiveAiEnabled && eval.outcome == GameOutcome.ONGOING) {
+            val isDramaticMoment = eval.isCheck ||
+                (eval.isCapture && (eval.capturedPiece?.type?.valueCentipawns ?: 0) >= 320) ||
+                (totalPlies >= 6 && totalPlies % 6 == 0)
+            val now = System.currentTimeMillis()
+            if (isDramaticMoment && now - lastAutoAiTimestampMs >= 11_000L) {
+                lastAutoAiTimestampMs = now
+                val reason = when {
+                    eval.isCheck -> "dramatic check on move ${eval.san}"
+                    eval.isCapture && (eval.capturedPiece?.type?.valueCentipawns ?: 0) >= 320 -> "major piece exchange or sacrifice on ${eval.san}"
+                    else -> "evolving middlegame tension after ${eval.san}"
+                }
+                askAiCoachLiveAnalysis(triggerReason = reason, isAutoTriggered = true)
+            }
         }
     }
 
@@ -894,33 +961,68 @@ class ClubViewModel(
         _coachState.update { it.copy(puzzleExplanation = null, aiError = null) }
     }
 
+    fun togglePuzzleArrowMode() {
+        _puzzleState.update { it.copy(arrowModeEnabled = !it.arrowModeEnabled) }
+    }
+
+    fun selectPuzzleAnnotationColor(color: AnnotationColor) {
+        _puzzleState.update { it.copy(activeAnnotationColor = color) }
+    }
+
+    fun togglePuzzleArrow(from: Square, to: Square, color: AnnotationColor) {
+        _puzzleState.update { it.copy(annotations = it.annotations.toggleArrow(from, to, color)) }
+    }
+
+    fun togglePuzzleHighlight(square: Square, color: AnnotationColor) {
+        _puzzleState.update { it.copy(annotations = it.annotations.toggleHighlight(square, color)) }
+    }
+
+    fun clearPuzzleAnnotations() {
+        _puzzleState.update {
+            if (it.annotations.isEmpty) it else it.copy(annotations = it.annotations.copy(arrows = emptyList(), highlights = emptyList()))
+        }
+    }
+
     // --- FIREBASE AI LOGIC COACH FEATURES ---
 
-    fun askAiCoachLiveAnalysis() {
+    fun askAiCoachLiveAnalysis(
+        triggerReason: String = "manual analysis request",
+        isAutoTriggered: Boolean = false
+    ) {
         val state = _gameState.value
         val coach = _coachState.value.activeCoach
         val fen = ChessEngine.toFen(state.position)
         val colorName = if (state.playerColor == PieceColor.WHITE) "White" else "Black"
+        val positionContext = ChessEngine.analyzePositionContext(
+            pos = state.position,
+            lastMoveSan = state.pgnMoves.lastOrNull(),
+            playerColor = state.playerColor
+        )
 
-        viewModelScope.launch {
+        liveAiJob?.cancel()
+        liveAiJob = viewModelScope.launch {
             _coachState.update { it.copy(isAiLoading = true, aiError = null) }
             val result = aiCoachRepo.generateLivePositionComment(
                 coach = coach,
                 fen = fen,
                 recentSanMoves = state.pgnMoves,
                 playerColorName = colorName,
+                positionContext = positionContext,
+                triggerReason = triggerReason,
                 onPartial = { partial ->
-                    _coachState.update { it.copy(currentVoiceline = partial) }
+                    _coachState.update { it.copy(currentVoiceline = partial, isAiCommentary = true) }
                 }
             )
             result.onSuccess { text ->
-                _coachState.update { it.copy(isAiLoading = false, currentVoiceline = text) }
+                _coachState.update {
+                    it.copy(isAiLoading = false, currentVoiceline = text, isAiCommentary = true)
+                }
                 voiceManager.speak(text, coach)
             }.onFailure { err ->
                 _coachState.update {
                     it.copy(
                         isAiLoading = false,
-                        aiError = err.localizedMessage ?: "Unable to reach AI Coach right now."
+                        aiError = if (isAutoTriggered) null else (err.localizedMessage ?: "Unable to reach AI Coach right now.")
                     )
                 }
             }
@@ -997,5 +1099,6 @@ class ClubViewModel(
         super.onCleared()
         stopOnlineObservers()
         botJob?.cancel()
+        liveAiJob?.cancel()
     }
 }

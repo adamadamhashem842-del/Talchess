@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.chess.AnnotationColor
 import com.example.chess.BoardTheme
 import com.example.chess.BotCatalog
 import com.example.chess.BotDifficulty
@@ -69,12 +70,64 @@ class OfflinePracticeViewModel(
         voiceManager.speak(st.currentVoiceline, st.activeCoach)
     }
 
+    fun replayBotBanter() {
+        val gs = _gameState.value
+        val bot = gs.activeBot ?: return
+        val line = gs.botBanter ?: return
+        voiceManager.speakBot(line, bot, flushQueue = true)
+    }
+
+    fun toggleGameArrowMode() {
+        _gameState.update { it.copy(arrowModeEnabled = !it.arrowModeEnabled) }
+    }
+
+    fun selectGameAnnotationColor(color: AnnotationColor) {
+        _gameState.update { it.copy(activeAnnotationColor = color) }
+    }
+
+    fun toggleGameArrow(from: Square, to: Square, color: AnnotationColor) {
+        _gameState.update { it.copy(annotations = it.annotations.toggleArrow(from, to, color)) }
+    }
+
+    fun toggleGameHighlight(square: Square, color: AnnotationColor) {
+        _gameState.update { it.copy(annotations = it.annotations.toggleHighlight(square, color)) }
+    }
+
+    fun clearGameAnnotations() {
+        _gameState.update {
+            if (it.annotations.isEmpty) it else it.copy(annotations = it.annotations.copy(arrows = emptyList(), highlights = emptyList()))
+        }
+    }
+
+    fun togglePuzzleArrowMode() {
+        _puzzleState.update { it.copy(arrowModeEnabled = !it.arrowModeEnabled) }
+    }
+
+    fun selectPuzzleAnnotationColor(color: AnnotationColor) {
+        _puzzleState.update { it.copy(activeAnnotationColor = color) }
+    }
+
+    fun togglePuzzleArrow(from: Square, to: Square, color: AnnotationColor) {
+        _puzzleState.update { it.copy(annotations = it.annotations.toggleArrow(from, to, color)) }
+    }
+
+    fun togglePuzzleHighlight(square: Square, color: AnnotationColor) {
+        _puzzleState.update { it.copy(annotations = it.annotations.toggleHighlight(square, color)) }
+    }
+
+    fun clearPuzzleAnnotations() {
+        _puzzleState.update {
+            if (it.annotations.isEmpty) it else it.copy(annotations = it.annotations.copy(arrows = emptyList(), highlights = emptyList()))
+        }
+    }
+
     fun startChessBotGame(
         bot: ChessBot,
         playerColor: PieceColor = PieceColor.WHITE
     ) {
         botJob?.cancel()
         val initial = ChessEngine.initialPosition()
+        val opening = bot.randomOpening()
         _gameState.value = ActiveGameState(
             mode = PlayMode.BOT,
             position = initial,
@@ -83,12 +136,13 @@ class OfflinePracticeViewModel(
             opponentName = bot.name,
             opponentRating = bot.elo,
             activeBot = bot,
-            botBanter = bot.openingLine
+            botBanter = opening
         )
         val coach = _coachState.value.activeCoach
         val line = CoachCatalog.pickVoiceline(coach, VoicelineTrigger.OPENING)
         _coachState.update { it.copy(currentVoiceline = line) }
         voiceManager.speak(line, coach)
+        voiceManager.speakBot(opening, bot, flushQueue = false)
         startClock()
         if (playerColor == PieceColor.BLACK) triggerBotMove()
     }
@@ -225,15 +279,19 @@ class OfflinePracticeViewModel(
         }
         val bot = state.activeBot
         val moverWasBot = state.mode == PlayMode.BOT && state.position.turn != state.playerColor
+        var botSpokeLine: String? = null
         val nextBanter = if (bot != null) {
             when {
                 eval.isCheckmate -> {
                     val playerWon = (eval.outcome == GameOutcome.WHITE_WIN && state.playerColor == PieceColor.WHITE) ||
                         (eval.outcome == GameOutcome.BLACK_WIN && state.playerColor == PieceColor.BLACK)
-                    if (playerWon) bot.lossLine else bot.winLine
+                    (if (playerWon) bot.randomLoss() else bot.randomWin()).also { botSpokeLine = it }
                 }
-                moverWasBot && eval.isCheck -> bot.checkLine
-                moverWasBot && eval.isCapture -> bot.captureLine
+                moverWasBot && eval.isCheck -> bot.randomCheck().also { botSpokeLine = it }
+                eval.isCapture && (eval.capturedPiece?.type?.valueCentipawns ?: 0) >= 320 && !moverWasBot -> {
+                    bot.randomSacrifice().also { botSpokeLine = it }
+                }
+                moverWasBot && eval.isCapture -> bot.randomCapture().also { botSpokeLine = it }
                 else -> state.botBanter
             }
         } else {
@@ -255,6 +313,9 @@ class OfflinePracticeViewModel(
             )
         }
         reactCoach(eval, state.playerColor)
+        if (bot != null && botSpokeLine != null) {
+            voiceManager.speakBot(botSpokeLine!!, bot, flushQueue = false)
+        }
         if (eval.outcome != GameOutcome.ONGOING) {
             clockJob?.cancel()
         } else if (state.mode == PlayMode.BOT) {

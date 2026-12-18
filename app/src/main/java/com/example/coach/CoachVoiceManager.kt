@@ -3,6 +3,7 @@ package com.example.coach
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.util.Log
+import com.example.chess.ChessBot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +51,21 @@ class CoachVoiceManager(context: Context) : TextToSpeech.OnInitListener {
         } catch (e: Exception) {
             _isSpeaking.value = false
             Log.w("CoachVoice", "Failed to speak voiceline: ${e.message}")
+        }
+    }
+
+    fun speakBot(text: String, bot: ChessBot, flushQueue: Boolean = true) {
+        if (_isMuted.value || !isReady || text.isBlank()) return
+        try {
+            tts?.setPitch(bot.speechPitch)
+            tts?.setSpeechRate(bot.speechRate)
+            _isSpeaking.value = true
+            val mode = if (flushQueue) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            tts?.speak(text, mode, null, "bot_${bot.id}_${System.currentTimeMillis()}")
+            _isSpeaking.value = false
+        } catch (e: Exception) {
+            _isSpeaking.value = false
+            Log.w("CoachVoice", "Failed to speak bot voiceline: ${e.message}")
         }
     }
 

@@ -1,11 +1,15 @@
 package com.example
 
+import com.example.chess.AnnotationColor
+import com.example.chess.BoardAnnotations
 import com.example.chess.BotCatalog
 import com.example.chess.BotDifficulty
 import com.example.chess.ChessBotEngine
 import com.example.chess.ChessEngine
 import com.example.chess.CoachStyle
 import com.example.chess.GameOutcome
+import com.example.chess.PieceColor
+import com.example.chess.Square
 import com.example.puzzles.PuzzleRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -88,6 +92,34 @@ class ChessEngineAndPuzzleTest {
             )
             assertNotNull("Bot ${bot.name} returned null move", move)
             assertTrue("Bot ${bot.name} returned illegal move", legal.contains(move))
+            assertTrue("Bot ${bot.name} missing avatarRes", bot.avatarRes != 0)
+            assertTrue("Bot ${bot.name} missing voicelines", bot.openingLines.isNotEmpty() && bot.checkLines.isNotEmpty())
         }
+    }
+
+    @Test
+    fun boardAnnotationsToggleArrowsAndHighlights() {
+        val e2 = Square.fromAlgebraic("e2")!!
+        val e4 = Square.fromAlgebraic("e4")!!
+        var board = BoardAnnotations()
+        board = board.toggleArrow(e2, e4, AnnotationColor.EMERALD)
+        assertEquals(1, board.arrows.size)
+        // Same arrow + same color toggles off
+        board = board.toggleArrow(e2, e4, AnnotationColor.EMERALD)
+        assertTrue(board.arrows.isEmpty())
+        // Same square toggles highlight
+        board = board.toggleArrow(e4, e4, AnnotationColor.AMBER)
+        assertEquals(1, board.highlights.size)
+        board = board.toggleHighlight(e4, AnnotationColor.AMBER)
+        assertTrue(board.highlights.isEmpty())
+    }
+
+    @Test
+    fun positionContextReflectsCheckAndPhase() {
+        val scholarThreat = ChessEngine.fromFen("rnbqkbnr/pppp1ppp/8/4p3/4P3/5Q2/PPPP1PPP/RNB1KBNR b KQkq - 1 2")
+        val ctx = ChessEngine.analyzePositionContext(scholarThreat, "Qf3", PieceColor.WHITE)
+        assertTrue(ctx.contains("Opening"))
+        assertTrue(ctx.contains("Qf3"))
+        assertTrue(ctx.contains("Black to move"))
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,8 +44,11 @@ fun CoachBannerCard(
     voiceline: String,
     isMuted: Boolean,
     isAiLoading: Boolean,
+    isAiCommentary: Boolean = false,
+    isAutoLiveAiEnabled: Boolean = true,
     onToggleMute: () -> Unit,
     onSpeakAgain: () -> Unit,
+    onToggleAutoLiveAi: (() -> Unit)? = null,
     onAskAiCoach: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -81,12 +85,20 @@ fun CoachBannerCard(
                         )
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.secondaryContainer
+                            color = if (isAiCommentary) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            }
                         ) {
                             Text(
-                                text = coach.epithet,
+                                text = if (isAiCommentary) "LIVE AI" else coach.epithet,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = if (isAiCommentary) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -130,9 +142,25 @@ fun CoachBannerCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (onToggleAutoLiveAi != null) {
+                            FilterChip(
+                                selected = isAutoLiveAiEnabled,
+                                onClick = onToggleAutoLiveAi,
+                                label = {
+                                    Text(
+                                        text = if (isAutoLiveAiEnabled) "Auto AI: ON" else "Auto AI: OFF",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                modifier = Modifier.testTag("toggle_auto_live_ai")
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.width(1.dp))
+                        }
+
                         TextButton(
                             onClick = onAskAiCoach,
                             enabled = !isAiLoading,
@@ -152,7 +180,7 @@ fun CoachBannerCard(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Ask ${coach.name.substringBefore(" ")} for Live Analysis")
+                                Text("Ask ${coach.name.substringBefore(" ")} Live")
                             }
                         }
                     }

@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,14 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Coffee
-import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -44,9 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.example.chess.BotCatalog
@@ -54,14 +54,16 @@ import com.example.chess.BotTier
 import com.example.chess.ChessBot
 import com.example.chess.PieceColor
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BotsScreen(
     activeBotId: String?,
     onChallengeBot: (ChessBot, PieceColor) -> Unit,
+    onAuditionBotVoiceline: (ChessBot, String) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     var selectedTier by remember { mutableStateOf<BotTier?>(null) }
-    var colorChoice by remember { mutableStateOf<PieceColor?>(PieceColor.WHITE) } // null = Random
+    var colorChoice by remember { mutableStateOf<PieceColor?>(PieceColor.WHITE) }
 
     val filteredBots = remember(selectedTier) {
         if (selectedTier == null) BotCatalog.all else BotCatalog.all.filter { it.tier == selectedTier }
@@ -97,7 +99,7 @@ fun BotsScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "8 personality bots from 450 to 2100 ELO — free & offline-ready",
+                            text = "8 voiced personality bots from 450 to 2100 ELO — free & offline-ready",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -155,6 +157,8 @@ fun BotsScreen(
             items(filteredBots, key = { it.id }) { bot ->
                 val isCurrent = bot.id == activeBotId
                 val accent = botTierAccentColor(bot.tier)
+                var previewQuote by remember(bot.id) { mutableStateOf(bot.openingLine) }
+
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = if (isCurrent) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
@@ -176,7 +180,7 @@ fun BotsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            BotAvatarBadge(bot = bot, sizeDp = 56)
+                            BotAvatarBadge(bot = bot, sizeDp = 64)
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
@@ -215,10 +219,38 @@ fun BotsScreen(
                         )
 
                         Text(
-                            text = "\"${bot.openingLine}\"",
+                            text = "\"$previewQuote\"",
                             style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                "Opening" to { bot.randomOpening() },
+                                "Capture" to { bot.randomCapture() },
+                                "Check" to { bot.randomCheck() },
+                                "Sacrifice" to { bot.randomSacrifice() }
+                            ).forEach { (label, picker) ->
+                                AssistChip(
+                                    onClick = {
+                                        val line = picker()
+                                        previewQuote = line
+                                        onAuditionBotVoiceline(bot, line)
+                                    },
+                                    label = { Text(label) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                            contentDescription = "Hear ${bot.name} $label voiceline",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                            }
+                        }
 
                         Button(
                             onClick = {
@@ -253,22 +285,15 @@ fun BotAvatarBadge(
     sizeDp: Int = 48
 ) {
     val accent = botTierAccentColor(bot.tier)
-    Surface(
-        shape = CircleShape,
-        color = accent.copy(alpha = 0.18f),
+    Image(
+        painter = painterResource(id = bot.avatarRes),
+        contentDescription = "${bot.name} portrait",
+        contentScale = ContentScale.Crop,
         modifier = Modifier
             .size(sizeDp.dp)
-            .border(1.5.dp, accent, CircleShape)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = botIconFor(bot.id),
-                contentDescription = "${bot.name} icon",
-                tint = accent,
-                modifier = Modifier.size((sizeDp * 0.52f).dp)
-            )
-        }
-    }
+            .clip(CircleShape)
+            .border(2.dp, accent, CircleShape)
+    )
 }
 
 @Composable
@@ -277,16 +302,4 @@ private fun botTierAccentColor(tier: BotTier): Color = when (tier) {
     BotTier.INTERMEDIATE -> MaterialTheme.colorScheme.secondary
     BotTier.ADVANCED -> MaterialTheme.colorScheme.tertiary
     BotTier.MASTER -> MaterialTheme.colorScheme.error
-}
-
-private fun botIconFor(botId: String): ImageVector = when (botId) {
-    "bot_martin" -> Icons.Filled.Coffee
-    "bot_svetlana" -> Icons.Filled.Star
-    "bot_nelson" -> Icons.Filled.Bolt
-    "bot_antonio" -> Icons.Filled.Shield
-    "bot_isabelle" -> Icons.Filled.Psychology
-    "bot_viktor" -> Icons.Filled.SmartToy
-    "bot_riga" -> Icons.Filled.Bolt
-    "bot_maestro" -> Icons.Filled.Memory
-    else -> Icons.Filled.SmartToy
 }

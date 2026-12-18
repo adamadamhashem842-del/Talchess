@@ -243,6 +243,9 @@ private fun AuthenticatedClubHost(
                             showBotsScreen = false
                             selectedTab = ClubTab.PLAY
                         },
+                        onAuditionBotVoiceline = { bot, line ->
+                            vm.voiceManager.speakBot(line, bot, flushQueue = true)
+                        },
                         onBack = { showBotsScreen = false }
                     )
                 } else when (selectedTab) {
@@ -293,9 +296,16 @@ private fun AuthenticatedClubHost(
                         onDeclineDraw = vm::declineDrawOnline,
                         onToggleMute = vm.voiceManager::toggleMute,
                         onReplayVoiceline = vm::replayCurrentVoiceline,
-                        onAskAiCoach = vm::askAiCoachLiveAnalysis,
+                        onAskAiCoach = { vm.askAiCoachLiveAnalysis() },
                         onRequestPostGameReview = vm::requestPostGameAiReview,
-                        onChangeBot = { showBotsScreen = true }
+                        onChangeBot = { showBotsScreen = true },
+                        onToggleAutoLiveAi = vm::toggleAutoLiveAi,
+                        onReplayBotBanter = vm::replayBotBanter,
+                        onToggleArrowMode = vm::toggleGameArrowMode,
+                        onSelectAnnotationColor = vm::selectGameAnnotationColor,
+                        onToggleArrow = vm::toggleGameArrow,
+                        onToggleHighlight = vm::toggleGameHighlight,
+                        onClearAnnotations = vm::clearGameAnnotations
                     )
                     ClubTab.PUZZLES -> PuzzlesScreen(
                         puzzleState = puzzleState,
@@ -306,7 +316,12 @@ private fun AuthenticatedClubHost(
                         onShowHint = vm::showPuzzleHint,
                         onResetPuzzle = { vm.loadPuzzleAt(puzzleState.currentIndex) },
                         onNextPuzzle = { vm.loadPuzzleAt(puzzleState.currentIndex + 1) },
-                        onAskCoachExplain = vm::requestPuzzleAiExplanation
+                        onAskCoachExplain = vm::requestPuzzleAiExplanation,
+                        onToggleArrowMode = vm::togglePuzzleArrowMode,
+                        onSelectAnnotationColor = vm::selectPuzzleAnnotationColor,
+                        onToggleArrow = vm::togglePuzzleArrow,
+                        onToggleHighlight = vm::togglePuzzleHighlight,
+                        onClearAnnotations = vm::clearPuzzleAnnotations
                     )
                     ClubTab.COACHES -> CoachesScreen(
                         activeCoach = coachState.activeCoach,
@@ -380,6 +395,9 @@ private fun OfflinePracticeHost(
                             showBotsScreen = false
                             selectedTab = ClubTab.PLAY
                         },
+                        onAuditionBotVoiceline = { bot, line ->
+                            vm.voiceManager.speakBot(line, bot, flushQueue = true)
+                        },
                         onBack = { showBotsScreen = false }
                     )
                 } else when (selectedTab) {
@@ -432,7 +450,13 @@ private fun OfflinePracticeHost(
                         onReplayVoiceline = vm::replayVoiceline,
                         onAskAiCoach = null,
                         onRequestPostGameReview = null,
-                        onChangeBot = { showBotsScreen = true }
+                        onChangeBot = { showBotsScreen = true },
+                        onReplayBotBanter = vm::replayBotBanter,
+                        onToggleArrowMode = vm::toggleGameArrowMode,
+                        onSelectAnnotationColor = vm::selectGameAnnotationColor,
+                        onToggleArrow = vm::toggleGameArrow,
+                        onToggleHighlight = vm::toggleGameHighlight,
+                        onClearAnnotations = vm::clearGameAnnotations
                     )
                     ClubTab.PUZZLES -> PuzzlesScreen(
                         puzzleState = puzzleState,
@@ -443,7 +467,12 @@ private fun OfflinePracticeHost(
                         onShowHint = vm::showPuzzleHint,
                         onResetPuzzle = { vm.loadPuzzleAt(puzzleState.currentIndex) },
                         onNextPuzzle = { vm.loadPuzzleAt(puzzleState.currentIndex + 1) },
-                        onAskCoachExplain = null
+                        onAskCoachExplain = null,
+                        onToggleArrowMode = vm::togglePuzzleArrowMode,
+                        onSelectAnnotationColor = vm::selectPuzzleAnnotationColor,
+                        onToggleArrow = vm::togglePuzzleArrow,
+                        onToggleHighlight = vm::togglePuzzleHighlight,
+                        onClearAnnotations = vm::clearPuzzleAnnotations
                     )
                     ClubTab.COACHES -> CoachesScreen(
                         activeCoach = coachState.activeCoach,

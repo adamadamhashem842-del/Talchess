@@ -1,5 +1,8 @@
 package com.example.viewmodel
 
+import androidx.compose.runtime.Immutable
+import com.example.chess.AnnotationColor
+import com.example.chess.BoardAnnotations
 import com.example.chess.BoardTheme
 import com.example.chess.BotCatalog
 import com.example.chess.BotDifficulty
@@ -28,6 +31,7 @@ enum class PlayMode {
     ONLINE
 }
 
+@Immutable
 data class ActiveGameState(
     val mode: PlayMode = PlayMode.BOT,
     val matchId: String? = null,
@@ -54,9 +58,13 @@ data class ActiveGameState(
     val blackTimeMs: Long = 300_000L,
     val timeControlSec: Int = 300,
     val drawOfferByUid: String = "",
-    val resultRecorded: Boolean = false
+    val resultRecorded: Boolean = false,
+    val annotations: BoardAnnotations = BoardAnnotations(),
+    val arrowModeEnabled: Boolean = false,
+    val activeAnnotationColor: AnnotationColor = AnnotationColor.EMERALD
 )
 
+@Immutable
 data class PuzzleSessionState(
     val currentIndex: Int = 0,
     val puzzle: ChessPuzzle = PuzzleRepository.puzzles.first(),
@@ -72,12 +80,18 @@ data class PuzzleSessionState(
     val showHint: Boolean = false,
     val localPuzzleRating: Int = 1000,
     val localStreak: Int = 0,
-    val localSolvedCount: Int = 0
+    val localSolvedCount: Int = 0,
+    val annotations: BoardAnnotations = BoardAnnotations(),
+    val arrowModeEnabled: Boolean = false,
+    val activeAnnotationColor: AnnotationColor = AnnotationColor.EMERALD
 )
 
+@Immutable
 data class CoachUiState(
     val activeCoach: GrandmasterCoach = CoachCatalog.tal,
     val currentVoiceline: String = CoachCatalog.pickVoiceline(CoachCatalog.tal, VoicelineTrigger.GREETING),
+    val isAiCommentary: Boolean = false,
+    val isAutoLiveAiEnabled: Boolean = true,
     val isAiLoading: Boolean = false,
     val aiError: String? = null,
     val postGameReview: String? = null,
