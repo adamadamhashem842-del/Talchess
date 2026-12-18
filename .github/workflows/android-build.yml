@@ -23,13 +23,12 @@ jobs:
           java-version: 21
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Accept Android SDK licenses
         run: |
-          if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          fi
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null || true
 
       - name: Prepare keystore, env, and Gradle wrapper
         run: |
